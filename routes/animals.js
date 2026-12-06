@@ -8,7 +8,7 @@ router.get('/featured', animalsController.getFeaturedAnimals);
 router.get('/search', animalsController.searchAnimals);
 router.get('/:id', animalsController.getAnimalById);
 
-// פעולות שימומשו בהמשך, בינתיים רק מחזירות נתונים
+// POST שומר במסד הנתונים; PUT ו-DELETE טרם מומשו
 router.post('/', animalsController.addAnimal);
 router.put('/:id', animalsController.updateAnimal);
 router.delete('/:id', animalsController.deleteAnimal);
