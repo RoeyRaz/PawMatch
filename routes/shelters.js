@@ -8,7 +8,7 @@ router.get('/summary', sheltersController.getSheltersSummary);
 router.get('/search', sheltersController.searchShelters);
 router.get('/:id', sheltersController.getShelterById);
 
-// פעולות שימומשו בהמשך, בינתיים רק מחזירות נתונים
+// POST שומר במסד הנתונים; PUT ו-DELETE טרם מומשו
 router.post('/', sheltersController.addShelter);
 router.put('/:id', sheltersController.updateShelter);
 router.delete('/:id', sheltersController.deleteShelter);

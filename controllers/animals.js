@@ -1,56 +1,146 @@
-// נתוני JSON קבועים של בעלי החיים
-const animals = [
-    { id: 1, name: "לונה", type: "חתולה", age: 3, activityLevel: "נמוכה", environment: "מתאימה לדירה", shelter: "כפות קרובות", costEstimate: "250-500" },
-    { id: 2, name: "טופי", type: "כלב", age: 4, activityLevel: "בינונית", environment: "שביל לחיים", shelter: "שביל לחיים", costEstimate: "350-650" },
-    { id: 3, name: "נורי", type: "חתול", age: 1, activityLevel: "גבוהה", environment: "מתאים לדירה", shelter: "כפות קרובות", costEstimate: "250-500" },
-    { id: 4, name: "מיקה", type: "כלבה", age: 2, activityLevel: "גבוהה", environment: "שפלה", shelter: "שביל לחיים", costEstimate: "450-800" }
-];
 
-// GET /api/animals - החזרת כל בעלי החיים
-exports.getAnimals = (req, res) => {
-    res.json(animals);
-};
+const Animal = require('../models/animals');
+const valid = require('../util/validation');
 
-// GET /api/animals/featured - בעלי חיים נבחרים
-exports.getFeaturedAnimals = (req, res) => {
-    const featuredAnimals = animals.filter(animal => animal.id === 1 || animal.id === 2);
-    res.json({
-        title: "בעלי חיים נבחרים השבוע",
-        data: featuredAnimals
-    });
-};
-
-// GET /api/animals/search?type=כלב - חיפוש לפי סוג בעל החיים
-exports.searchAnimals = (req, res) => {
-    const type = req.query.type;
-    if (!type) {
-        return res.json(animals);
+// GET /api/animals
+exports.getAnimals = async (req, res) => {
+    try {
+        const animals = await Animal.getAll();
+        res.json(animals);
+    } catch (error) {
+        console.error('Database request failed:', error.code || error.name);
+        res.status(500).json({
+            message: 'Failed to fetch animals'
+        });
     }
-
-    // כך חיפוש "כלב" מחזיר גם "כלבה"
-    const filtered = animals.filter(animal => animal.type.startsWith(type));
-    res.json(filtered);
 };
 
-// GET /api/animals/:id - שליפת בעל חיים לפי מזהה
-exports.getAnimalById = (req, res) => {
-    const id = Number(req.params.id);
-    const animal = animals.find(animal => animal.id === id);
-    if (!animal) {
-        return res.status(404).json({ message: 'Animal not found' });
+// GET /api/animals/featured
+exports.getFeaturedAnimals = async (req, res) => {
+    try {
+        const featuredAnimals = await Animal.getFeatured();
+
+        res.json({
+            title: 'בעלי חיים נבחרים השבוע',
+            data: featuredAnimals
+        });
+    } catch (error) {
+        console.error('Database request failed:', error.code || error.name);
+        res.status(500).json({
+            message: 'Failed to fetch featured animals'
+        });
     }
-    res.json(animal);
 };
 
-// פעולות שיושלמו בהמשך כאשר נוסיף שמירת נתונים
-exports.addAnimal = (req, res) => {
-    res.json(animals);
+// GET /api/animals/search?type=כלב
+exports.searchAnimals = async (req, res) => {
+    try {
+        const type = req.query.type;
+
+        if (type === undefined || type === '') {
+            const animals = await Animal.getAll();
+            return res.json(animals);
+        }
+
+        if (!valid.text(type, 50)) {
+            return res.status(400).json({
+                message: 'Invalid animal type'
+            });
+        }
+
+        const animals = await Animal.searchByType(type);
+        res.json(animals);
+    } catch (error) {
+        console.error('Database request failed:', error.code || error.name);
+        res.status(500).json({
+            message: 'Failed to search animals'
+        });
+    }
+};
+
+// GET /api/animals/:id
+exports.getAnimalById = async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!valid.id(req.params.id)) {
+            return res.status(400).json({
+                message: 'Invalid animal ID'
+            });
+        }
+
+        const animal = await Animal.getById(id);
+
+        if (!animal) {
+            return res.status(404).json({
+                message: 'Animal not found'
+            });
+        }
+
+        res.json(animal);
+    } catch (error) {
+        console.error('Database request failed:', error.code || error.name);
+        res.status(500).json({
+            message: 'Failed to fetch animal'
+        });
+    }
+};
+
+// POST /api/animals
+exports.addAnimal = async (req, res) => {
+    try {
+        const {
+            name, type, age, activityLevel,
+            environment, shelter, costEstimate
+        } = req.body || {};
+
+        const textFields = [
+            name, type, activityLevel,
+            environment, shelter, costEstimate
+        ];
+
+        if (
+            textFields.some(value =>
+                typeof value !== 'string' || !value.trim()
+            ) ||
+            !Number.isInteger(age) ||
+            age < 0 || age > 2147483647 ||
+            !valid.text(name, 100) || !valid.text(type, 50) ||
+            !valid.text(activityLevel, 50) || !valid.text(environment, 100) ||
+            !valid.text(shelter, 100) || !valid.text(costEstimate, 30)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid animal data'
+            });
+        }
+
+        const animal = new Animal(
+            name, type, age, activityLevel,
+            environment, shelter, costEstimate
+        );
+
+        const id = await animal.save();
+
+        res.status(201).json({
+            message: 'Animal added successfully',
+            id
+        });
+    } catch (error) {
+        console.error('Database request failed:', error.code || error.name);
+        res.status(500).json({
+            message: 'Failed to add animal'
+        });
+    }
 };
 
 exports.updateAnimal = (req, res) => {
-    res.json(animals);
+    res.status(501).json({
+        message: 'Update not implemented yet'
+    });
 };
 
 exports.deleteAnimal = (req, res) => {
-    res.json(animals);
+    res.status(501).json({
+        message: 'Delete not implemented yet'
+    });
 };
