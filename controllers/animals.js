@@ -1,56 +1,121 @@
-// נתוני JSON קבועים של בעלי החיים
-const animals = [
-    { id: 1, name: "לונה", type: "חתולה", age: 3, activityLevel: "נמוכה", environment: "מתאימה לדירה", shelter: "כפות קרובות", costEstimate: "250-500" },
-    { id: 2, name: "טופי", type: "כלב", age: 4, activityLevel: "בינונית", environment: "שביל לחיים", shelter: "שביל לחיים", costEstimate: "350-650" },
-    { id: 3, name: "נורי", type: "חתול", age: 1, activityLevel: "גבוהה", environment: "מתאים לדירה", shelter: "כפות קרובות", costEstimate: "250-500" },
-    { id: 4, name: "מיקה", type: "כלבה", age: 2, activityLevel: "גבוהה", environment: "שפלה", shelter: "שביל לחיים", costEstimate: "450-800" }
-];
+const Animal = require('../models/animals');
 
-// GET /api/animals - החזרת כל בעלי החיים
-exports.getAnimals = (req, res) => {
-    res.json(animals);
+// GET /api/animals - החזרת כל בעלי החיים ממסד הנתונים
+exports.getAnimals = async (req, res) => {
+    try {
+        const animals = await Animal.getAll();
+        res.status(200).json(animals);
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
 // GET /api/animals/featured - בעלי חיים נבחרים
-exports.getFeaturedAnimals = (req, res) => {
-    const featuredAnimals = animals.filter(animal => animal.id === 1 || animal.id === 2);
-    res.json({
-        title: "בעלי חיים נבחרים השבוע",
-        data: featuredAnimals
-    });
+exports.getFeaturedAnimals = async (req, res) => {
+    try {
+        const featuredAnimals = await Animal.getFeatured();
+        res.status(200).json({
+            title: "בעלי חיים נבחרים השבוע",
+            data: featuredAnimals
+        });
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
 // GET /api/animals/search?type=כלב - חיפוש לפי סוג בעל החיים
-exports.searchAnimals = (req, res) => {
-    const type = req.query.type;
-    if (!type) {
-        return res.json(animals);
-    }
+exports.searchAnimals = async (req, res) => {
+    try {
+        const type = req.query.type;
+        if (!type) {
+            const allAnimals = await Animal.getAll();
+            return res.status(200).json(allAnimals);
+        }
 
-    // כך חיפוש "כלב" מחזיר גם "כלבה"
-    const filtered = animals.filter(animal => animal.type.startsWith(type));
-    res.json(filtered);
+        const filtered = await Animal.searchByType(type);
+        res.status(200).json(filtered);
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
 // GET /api/animals/:id - שליפת בעל חיים לפי מזהה
-exports.getAnimalById = (req, res) => {
+exports.getAnimalById = async (req, res) => {
     const id = Number(req.params.id);
-    const animal = animals.find(animal => animal.id === id);
-    if (!animal) {
-        return res.status(404).json({ message: 'Animal not found' });
+    if (!Number.isInteger(id) || id < 1) {
+        return res.status(400).json({ message: 'Invalid ID' });
     }
-    res.json(animal);
+
+    try {
+        const animal = await Animal.getById(id);
+        if (!animal) {
+            return res.status(404).json({ message: 'Animal not found' });
+        }
+        res.status(200).json(animal);
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
-// פעולות שיושלמו בהמשך כאשר נוסיף שמירת נתונים
-exports.addAnimal = (req, res) => {
-    res.json(animals);
+// POST /api/animals - הוספת בעל חיים חדש למסד הנתונים
+exports.addAnimal = async (req, res) => {
+    const { name, type, age, activityLevel, environment, shelter, costEstimate } = req.body || {};
+
+    // בדיקת תקינות הנתונים שהתקבלו ב-Body
+    if (
+        typeof name !== 'string' || !name.trim() ||
+        typeof type !== 'string' || !type.trim() ||
+        typeof age !== 'number' || !Number.isInteger(age) || age < 0 ||
+        typeof activityLevel !== 'string' || !activityLevel.trim() ||
+        typeof environment !== 'string' || !environment.trim() ||
+        typeof shelter !== 'string' || !shelter.trim() ||
+        typeof costEstimate !== 'string' || !costEstimate.trim()
+    ) {
+        return res.status(400).json({ message: 'Invalid or missing animal fields' });
+    }
+
+    try {
+        const animal = new Animal(
+            name.trim(),
+            type.trim(),
+            age,
+            activityLevel.trim(),
+            environment.trim(),
+            shelter.trim(),
+            costEstimate.trim()
+        );
+        const insertedId = await animal.save();
+        res.status(201).json({
+            message: 'Animal saved successfully',
+            insertedId
+        });
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
-exports.updateAnimal = (req, res) => {
-    res.json(animals);
+// פעולות שיושלמו בהרצאות הבאות (בינתיים מחזירות את כל הנתונים מהמסד)
+exports.updateAnimal = async (req, res) => {
+    try {
+        const animals = await Animal.getAll();
+        res.status(200).json(animals);
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };
 
-exports.deleteAnimal = (req, res) => {
-    res.json(animals);
+exports.deleteAnimal = async (req, res) => {
+    try {
+        const animals = await Animal.getAll();
+        res.status(200).json(animals);
+    } catch (error) {
+        console.error('Database error:', error);
+        res.status(500).json({ message: 'Database error' });
+    }
 };

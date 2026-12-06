@@ -1,5 +1,6 @@
 const express = require('express');
 const app = express();
+app.use(express.json()); // Middleware לניתוח בקשות JSON
 
 // ייבוא קבצי הנתיבים 
 const animalsRoutes = require('./routes/animals');
