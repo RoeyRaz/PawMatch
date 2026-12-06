@@ -1,3 +1,8 @@
+process.on('exit', (code) => {
+  console.log('Exiting with code:', code);
+  console.trace('Trace at exit');
+});
+
 const express = require('express');
 const app = express();
 app.use(express.json()); // Middleware לניתוח בקשות JSON
